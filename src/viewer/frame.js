@@ -57,3 +57,28 @@ export function frame(points, dir, fov, aspect, pad = {}, roll = 0) {
   const target = V().addScaledVector(right, cx).addScaledVector(up, cy).addScaledVector(dir, zmid);
   return { target, distance: d };
 }
+
+/** Outline of a set of 2D points, counter-clockwise. */
+export function hull(pts) {
+  const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (list) => {
+    const h = [];
+    for (const p of list) {
+      while (h.length > 1) { const a = h[h.length - 2], b = h[h.length - 1]; if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break; h.pop(); }
+      h.push(p);
+    }
+    h.pop(); return h;
+  };
+  return P.length < 3 ? P : [...half(P), ...half(P.reverse())];
+}
+export const within = (h, x, y) => h.every((a, i) => { const b = h[(i + 1) % h.length]; return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0; });
+
+/** Lowest and highest value of axis k over the outline between two values of the other axis. */
+export function reach(h, k, from, to) {
+  const o = 1 - k; let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < h.length; i++) {
+    const a = h[i], b = h[(i + 1) % h.length], u = Math.min(a[o], b[o]), v = Math.max(a[o], b[o]);
+    if (v < from || u > to) continue;
+    for (const c of [Math.max(u, from), Math.min(v, to)]) { const t = b[o] === a[o] ? 0 : (c - a[o]) / (b[o] - a[o]), y = a[k] + (b[k] - a[k]) * t; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  }
+  return [lo, hi];
+}

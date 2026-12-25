@@ -4,6 +4,8 @@ import { OBJECTS, WATCH_STEPS } from './objects/index.js';
 import { buildFromSpec, backdrop, draft } from './photo/build.js';
 import { Conversation, Friendly, prepare, revise } from './photo/ask.js';
 import { pack, unpack, remember, remembered, keys } from './ui/store.js';
+import { chip } from './ui/chip.js';
+import { about } from './ui/about.js';
 import { Tick } from './ui/sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -45,6 +47,7 @@ function present(o, { e = 0 } = {}) {
   if (old && old !== o.obj) old.dispose();
   now = o;
   paint(o.obj.look);
+  if (o.spec) viewer.running = false; // still, in the pose of the photo, until asked
   labels.reset(o.obj);
   $('name').textContent = o.name; $('sum').textContent = sum(o);
   slider(e); actions(); section('home'); picker();
@@ -158,15 +161,10 @@ async function compare() {
 }
 
 // ---------------------------------------------------------------- picker, slider, buttons
-const icon = '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="13" cy="13" r="7.6"/><path d="M13 8.6V13l2.8 1.8M10 5.8 10.6 2h4.8l.6 3.8M10 20.2l.6 3.8h4.8l.6-3.8"/></svg>';
 function picker() {
   const mine = remembered();
   $('picker').replaceChildren(...[...mine.map((m) => ({ ...m, mine: true })), ...OBJECTS].map((o) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'pick'; b.setAttribute('role', 'listitem');
-    if (now?.id === o.id) b.setAttribute('aria-current', 'true');
-    if (o.photo) { const i = new Image(); i.src = o.mine ? o.thumb : `examples/${o.id}.jpg`; i.alt = ''; i.loading = 'lazy'; b.append(i); } else { const i = document.createElement('i'); i.style.setProperty('--tint', o.tint); i.innerHTML = icon; b.append(i); }
-    const s = document.createElement('span'); s.textContent = o.name; b.append(s);
+    const b = chip(o, now?.id === o.id);
     b.addEventListener('click', () => { if (now?.id === o.id) return; if (o.mine) openMine(o); else open(o.id, { quick: true }); });
     return b;
   }));
@@ -196,7 +194,10 @@ function actions() {
     add('Slow motion', (b) => { const on = b.getAttribute('aria-pressed') !== 'true'; viewer.speed = on ? 0.06 : 1; b.setAttribute('aria-pressed', on); if (!on) setClock(a); }, { on: viewer.speed < 1 });
     add('Sound', (b) => { tick.on = !tick.on; b.setAttribute('aria-pressed', tick.on); }, { on: tick.on, wide: true });
   } else {
-    if (a.runs) add('Run it', (b) => { viewer.running = !viewer.running; b.setAttribute('aria-pressed', viewer.running); if (!viewer.running) { a.state.cycle = 0; } viewer.dirty = true; }, { on: viewer.running });
+    if (a.runs) add('See it move', (b) => {
+      viewer.running = !viewer.running; b.setAttribute('aria-pressed', viewer.running); viewer.dirty = true;
+      if (viewer.running) { closeCard(true); if (viewer.eTo > 0.02) viewer.explode(0, 1.4); } else a.state.cycle = 0;
+    }, { on: viewer.running });
     if (now.photo) add('Compare with photo', compare, { wide: true });
     if (now.mine) add('Copy link', share);
   }
@@ -418,13 +419,8 @@ function thumb(url) {
   return new Promise((done) => { const i = new Image(); i.onload = () => { const k = 420 / Math.max(i.width, i.height), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); done(c.toDataURL('image/jpeg', 0.76)); }; i.onerror = () => done(''); i.src = url; });
 }
 
-// ---------------------------------------------------------------- about
-$('about-open').onclick = () => $('about').showModal();
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (ev) => { if (ev.target === d || ev.target.closest('[data-close]')) d.close(); });
-$('credits').append('Example photos, all dedicated to the public domain (CC0) on Wikimedia Commons: ', ...OBJECTS.filter((o) => o.photo).flatMap((o, i, all) => { const a = document.createElement('a'); a.href = o.photo.page; a.rel = 'noopener'; a.textContent = `${o.name.toLowerCase()} by ${o.photo.author}`; return [a, o.photo.note ? ` (${o.photo.note})` : '', i < all.length - 1 ? ', ' : '.']; }));
-
 // ---------------------------------------------------------------- start
-picker();
+about(); picker();
 (async () => {
   const h = location.hash.slice(1);
   if (h.startsWith('x=')) {

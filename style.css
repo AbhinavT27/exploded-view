@@ -145,3 +145,8 @@ body.drop #stage::after { content: 'Drop it here'; position: absolute; inset: 18
   #about .text { padding: 24px 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* pictures instead of 3D */
+#flat { position: absolute; left: var(--side); right: 0; top: 60px; bottom: var(--bar); width: calc(100% - var(--side)); height: calc(100% - 60px - var(--bar)); object-fit: contain; mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-composite: intersect; }
+@media (max-width: 860px) { #flat { left: 0; width: 100%; top: 48px; bottom: calc(var(--sheet) + 8px); height: calc(100% - 56px - var(--sheet)); } }
+

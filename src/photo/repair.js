@@ -262,7 +262,8 @@ export function layout(parts, M, size, tol) {
     for (let i = 0; i < 8; i++) { const v = (i & 1 ? box[1][0] : box[0][0]) * u[0] + (i & 2 ? box[1][1] : box[0][1]) * u[1] + (i & 4 ? box[1][2] : box[0][2]) * u[2]; lo = Math.min(lo, v); hi = Math.max(hi, v); }
     return [lo, hi];
   };
-  const beside = (a, b, u) => [0, 1, 2].some((k) => Math.abs(u[k]) < 0.7 && (a[0][k] > b[1][k] || a[1][k] < b[0][k]));
+  // next to each other, with enough air between them to share a level
+  const beside = (a, b, u, air) => [0, 1, 2].some((k) => Math.abs(u[k]) < 0.7 && (a[0][k] > b[1][k] + air || a[1][k] < b[0][k] - air));
   const order = parts.slice().sort((a, b) => b.stage - a.stage || dot(centre(M.get(a.id).box), a.out) - dot(centre(M.get(b.id).box), b.out));
   for (const p of order) {
     const m = M.get(p.id), u = p.out;
@@ -273,7 +274,7 @@ export function layout(parts, M, size, tol) {
       const o = off.get(q.id), b = M.get(q.id).box, moved = [add(b[0], o), add(b[1], o)];
       const [, hi] = reach(moved, u);
       const along = dot(o, u);
-      if (beside(m.box, moved, u)) { if (dot(q.out, u) > 0.7) d = Math.max(d, along + space * 0.25); continue; }
+      if (beside(m.box, moved, u, p.stage === q.stage ? 0 : space * 0.7)) { if (dot(q.out, u) > 0.7) d = Math.max(d, along + space * 0.25); continue; }
       d = Math.max(d, hi - lo + space);
     }
     off.set(p.id, mul(u, Math.max(d, space * 0.8)));

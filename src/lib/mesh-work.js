@@ -11,7 +11,7 @@ export async function work(task, onStep = () => {}) {
   if (task.kind === 'object') {
     const r = repair(task.spec, { onStep });
     onStep('Building the parts');
-    const meshes = r.parts.map((p) => meshPart(p, r.pockets.get(p.id), { detail: task.detail ?? 1 }));
+    const meshes = r.parts.map((p) => meshPart(p, r.pockets.get(p.id), { detail: task.detail ?? 1, split: true }));
     return { meshes, parts: r.parts, issues: r.issues, fixes: r.fixes, size: r.size, stuck: r.stuck, axis: r.axis, centre: r.centre };
   }
   throw new Error(`unknown job ${task.kind}`);

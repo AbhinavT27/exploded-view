@@ -182,11 +182,12 @@ export function build() {
     name: 'Mechanical watch',
     look: { top: '#1d4a40', low: '#0b231f', glow: '#ffb14a', section: '#d8613a', ink: '#f3efe4', scale: 40 },
     views: {
-      wide: { together: [-0.42, 0.2], apart: [-0.98, 0.3] },
+      wide: { together: [-0.42, 0.2], apart: [-0.96, 0.34, 0.1] },
       tall: { together: [-0.3, 0.3], apart: [-0.32, 0.92] },
     },
     cutPlane: null,
   });
+  const CLOSER = 0.8; // how far apart everything goes, against the first layout
   const g = (z, t = [0, 1]) => [{ by: [0, 0, z], t }];
 
   // ---------------------------------------------------------------- frame
@@ -594,7 +595,7 @@ export function build() {
   }).home = F;
   a.add('hour-hand', {
     name: 'Hour hand', label: 3, group: 'Dial side', made: 'Steel, blued by heat', moves: g(43),
-    does: 'Goes round once every twelve hours, 3,600 times slower than you could comfortably see.',
+    does: 'Goes round once every twelve hours, too slowly for you to see it move.',
     solids: [[MAT.blued(), leaf(9.6, 0, 1.75, 0.72, 2.62, 0.24)]],
   }).home = C;
   a.add('minute-hand', {
@@ -647,6 +648,7 @@ export function build() {
   });
 
   // ------------------------------------------------------------- placement
+  for (const p of a.parts) for (const m of p.moves) m.by.multiplyScalar(CLOSER);
   for (const p of a.parts) {
     if (!p.home) continue;
     p.inner.position.set(p.home[0], p.home[1], p.home[2] ?? 0);

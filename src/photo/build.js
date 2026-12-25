@@ -1,12 +1,12 @@
 // Parts list from a photo -> an Assembly the viewer can show, like any of the
 // hand-built objects.
 import * as THREE from 'three';
-import { Assembly } from '../lib/assembly.js';
+import { Assembly, smooth } from '../lib/assembly.js';
 import { MAT } from '../lib/materials.js';
 import { merge, solidFrom } from '../lib/geo.js';
 import { run } from '../lib/mesher.js';
 import { rotation } from './solid.js';
-import { corners, direction, frame } from '../viewer/frame.js';
+import { basis, corners, direction, frame, hull, within } from '../viewer/frame.js';
 
 const rad = (d) => (d * Math.PI) / 180;
 
@@ -35,10 +35,18 @@ function solidsOf(p, m, size) {
 /** The angle that shows the parts largest once they are spread out. */
 function bestView(a, axis, aspect) {
   const k = axis.indexOf(Math.max(...axis)), all = corners(a.parts, 1);
-  const from = k === 1 ? [[-0.55, 0.22], [0.5, 0.22]] : k === 0 ? [[0.42, 0.34], [-0.42, 0.34]] : [[-0.95, 0.32], [0.95, 0.32]];
+  const hidden = (dir, roll) => { // parts with their middle behind another part
+    const { right, up } = basis(dir, roll);
+    const flat = a.parts.map((p) => {
+      const c = corners([p], 1), m = p.box.getCenter(new THREE.Vector3()).add(p.offset(1));
+      return { h: hull(c.map((v) => [v.dot(right), v.dot(up)])), x: m.dot(right), y: m.dot(up), z: m.dot(dir), near: (m.dot(dir) + Math.max(...c.map((v) => v.dot(dir)))) / 2 };
+    });
+    return flat.filter((q, i) => flat.some((r, j) => i !== j && r.near > q.z && within(r.h, q.x, q.y))).length / flat.length;
+  };
+  const from = k === 1 ? [[-0.55, 0.22], [0.5, 0.22], [-0.55, 0.42], [0.5, 0.42], [2.6, 0.25], [-2.6, 0.25]] : k === 0 ? [[0.42, 0.34], [-0.42, 0.34], [0.6, 0.2]] : [[-0.95, 0.32], [0.95, 0.32], [-0.7, 0.45]];
   let best = null;
-  for (const [yaw, pitch] of from) for (let roll = -1.2; roll < 1.21; roll += 0.15) {
-    const d = frame(all, direction(yaw, pitch), 22, aspect, {}, roll).distance * (1 + 0.1 * Math.abs(roll)) * (yaw === from[0][0] ? 1 : 1.03);
+  for (const [yaw, pitch] of from) for (let roll = -1.2; roll < 1.21; roll += 0.2) {
+    const dir = direction(yaw, pitch), d = frame(all, dir, 22, aspect, {}, roll).distance * (1 + 0.1 * Math.abs(roll)) * (1 + 2.4 * hidden(dir, roll));
     if (!best || d < best.d) best = { d, v: [yaw, pitch, roll] };
   }
   return best.v;
@@ -70,6 +78,9 @@ export async function buildFromSpec(spec, { detail = 1, onStep } = {}) {
   const has = a.parts.some((p) => p.motion.kind !== 'none');
   a.runs = has;
   const q = new THREE.Quaternion(), ax = new THREE.Vector3(), o = new THREE.Vector3();
+  // Sliding and swinging only mean something near where the part belongs, so
+  // they fade as the object comes apart. Spinning parts keep spinning.
+  const near = () => 1 - smooth(a.explode / 0.35);
   /** s.cycle: how many cycles the mechanism has run. */
   a.pose = (s = {}) => {
     const c = s.cycle ?? 0;
@@ -78,7 +89,7 @@ export async function buildFromSpec(spec, { detail = 1, onStep } = {}) {
       if (m.kind === 'none') continue;
       ax.set(...m.axis); o.set(...m.through);
       // slide and swing go out by the full amount and back; phase shifts the start
-      const wave = (Math.cos(m.phase * Math.PI * 2) - Math.cos((c + m.phase) * Math.PI * 2)) / 2;
+      const wave = (Math.cos(m.phase * Math.PI * 2) - Math.cos((c + m.phase) * Math.PI * 2)) / 2 * near();
       if (m.kind === 'slide') { p.inner.position.copy(ax).multiplyScalar(m.amount * wave); continue; }
       q.setFromAxisAngle(ax, m.kind === 'spin' ? m.amount * c * Math.PI * 2 : rad(m.amount) * wave);
       p.inner.quaternion.copy(q);

@@ -58,6 +58,17 @@ export class Part {
     return this._box;
   }
 
+  /** Middle of the part where it is right now, motion included. */
+  middle(out = new THREE.Vector3()) {
+    if (!this._mid) {
+      const b = new THREE.Box3();
+      for (const m of this.meshes) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(m.isInstancedMesh ? m.boundingBox ?? m.geometry.boundingBox : m.geometry.boundingBox); }
+      this._mid = b.getCenter(new THREE.Vector3());
+    }
+    this.inner.updateMatrix();
+    return out.copy(this._mid).applyMatrix4(this.inner.matrix).add(this.outer.position);
+  }
+
   /** The outermost points of the part in 26 directions: a tight stand-in for
    *  its outline when framing the picture. */
   get rim() {

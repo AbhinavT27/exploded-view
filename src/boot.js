@@ -1,7 +1,9 @@
-// Starts the page, and says so plainly if it cannot start.
-import('./main.js').catch((e) => {
+// Starts the page. Without 3D it shows ready-made pictures instead.
+const failed = (e) => {
   console.error(e);
   const t = document.getElementById('tip');
-  t.textContent = /webgl/i.test(e?.message ?? '') ? 'This browser cannot draw in 3D here. The page needs WebGL 2, which most phones and computers have switched on.' : `The page could not start. Try reloading it. (${String(e?.message ?? e).slice(0, 120)})`;
+  t.textContent = `The page could not start. Try reloading it. (${String(e?.message ?? e).slice(0, 120)})`;
   t.hidden = false;
-});
+};
+const can3d = !!document.createElement('canvas').getContext('webgl2');
+import(can3d ? './main.js' : './flat.js').catch(failed);

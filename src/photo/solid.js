@@ -407,9 +407,43 @@ function exact(part) {
   return { pos: P, nor: creaseNormals(P, 27 * D, 4e4), groups };
 }
 
+/** Solids that no later cut touches. Those keep their exact, crisp surface. */
+function sort(part, pockets) {
+  const cuts = part.solids.map((s) => (s.op === 'cut' ? solidField(s) : null));
+  const whole = part.solids.filter((s, i) => {
+    if (s.op === 'cut' || !simple({ solids: [s] })) return false;
+    const { pos } = exact({ solids: [s] }), after = cuts.slice(i + 1).filter(Boolean);
+    // look at the corners, along the sides and in the middle of every triangle
+    const gap = (x, y, z) => { let d = 1e9; for (const f of after) d = Math.min(d, f(x, y, z)); for (const p of pockets) d = Math.min(d, p.field(x, y, z) - p.gap); return d; };
+    for (let o = 0; o < pos.length; o += 9) {
+      for (let k = 0; k < 3; k++) { const a = o + k * 3, b = o + ((k + 1) % 3) * 3; const long = Math.hypot(pos[a] - pos[b], pos[a + 1] - pos[b + 1], pos[a + 2] - pos[b + 2]); if (gap(pos[a], pos[a + 1], pos[a + 2]) < 1e-3) return false; for (let n = Math.min(24, Math.ceil(long / 1.5)), q = 1; q < n; q++) { const t = q / n; if (gap(pos[a] + (pos[b] - pos[a]) * t, pos[a + 1] + (pos[b + 1] - pos[a + 1]) * t, pos[a + 2] + (pos[b + 2] - pos[a + 2]) * t) < 1e-3) return false; } }
+      if (gap((pos[o] + pos[o + 3] + pos[o + 6]) / 3, (pos[o + 1] + pos[o + 4] + pos[o + 7]) / 3, (pos[o + 2] + pos[o + 5] + pos[o + 8]) / 3) < 1e-3) return false;
+    }
+    return true;
+  });
+  return [whole, part.solids.filter((s) => !whole.includes(s))];
+}
+
+function join(a, b) {
+  const pos = new Float32Array(a.pos.length + b.pos.length), nor = new Float32Array(pos.length), n = a.pos.length;
+  pos.set(a.pos); pos.set(b.pos, n); nor.set(a.nor); nor.set(b.nor, n);
+  const own = (m) => m.groups ?? [{ finish: '', start: 0, end: m.pos.length }];
+  return { pos, nor, groups: [...own(a), ...own(b).map((g) => ({ ...g, start: g.start + n, end: g.end + n }))] };
+}
+
 /** Triangles for one copy of a part. */
-export function meshPart(part, pockets = [], { detail = 1 } = {}) {
+export function meshPart(part, pockets = [], { detail = 1, split = false } = {}) {
   if (!pockets.length && simple(part)) return exact(part);
+  if (split && !part.half && !/^clear|liquid/.test(part.material)) {
+    // Solids with different finishes are drawn on their own too, so that the
+    // line where they meet is as clean as the solids are.
+    const [whole, rest] = sort(part, pockets), adds = rest.filter((s) => s.op !== 'cut');
+    const names = [...new Set(adds.map((s) => s.finish || ''))];
+    if (whole.length || names.length > 1) {
+      const meshes = names.map((n) => meshPart({ ...part, solids: rest.filter((s) => s.op === 'cut' || (s.finish || '') === n) }, pockets, { detail }));
+      return (whole.length ? [exact({ ...part, solids: whole }), ...meshes] : meshes).reduce(join);
+    }
+  }
   const [lo, hi] = bounds(part);
   const span = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 1e-3);
   const field = partField(part, pockets);

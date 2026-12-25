@@ -1,6 +1,7 @@
 // Part names round the object: text in rails outside the parts, a thin line to
 // each one, never on top of each other.
 import * as THREE from 'three';
+import { hull, reach } from '../viewer/frame.js';
 
 const P = new THREE.Vector3();
 
@@ -21,21 +22,22 @@ export class Labels {
       el.addEventListener('pointerenter', () => { this.viewer.lit = p; this.viewer.dirty = true; });
       el.addEventListener('pointerleave', () => { if (this.viewer.lit === p) { this.viewer.lit = null; this.viewer.dirty = true; } });
       this.layer.append(el);
-      this.items.set(p, { el, w: 0, x: 0, y: 0, on: false, a: 0 });
+      this.items.set(p, { el, size: p.box.getSize(P).length(), w: 0, x: 0, y: 0, on: false, a: 0 });
     }
     requestAnimationFrame(() => { for (const it of this.items.values()) it.w = it.el.offsetWidth; });
   }
 
   /** Middle of a part on screen. */
-  anchor(p) { p.box.getCenter(P).add(p.outer.position); return this.viewer.project(P); }
+  anchor(p) { return this.viewer.project(p.middle(P)); }
 
   /** Chooses a side and a row for every label that fits. */
   arrange() {
     const { viewer: v } = this, { l, r, t, b } = v.pad, W = v.w, H = v.h;
     const only = v.focus ? new Set(v.focus) : null;
     const list = [];
-    const pts = []; // outline of everything, to keep the text clear of it
-    for (const p of this.obj.parts) for (const c of p.rim) { const q = v.project(P.copy(c).add(p.outer.position).clone()); pts.push(q); }
+    // outlines of everything, to keep the text clear of them
+    const shapes = this.obj.parts.map((p) => hull(p.rim.map((c) => v.project(P.copy(c).add(p.outer.position)))));
+    const extent = (k, from, to) => shapes.reduce((m, h) => { const [lo, hi] = reach(h, k, from, to); return [Math.min(m[0], lo), Math.max(m[1], hi)]; }, [Infinity, -Infinity]);
     for (const [p, it] of this.items) {
       const [x, y] = this.anchor(p);
       it.on = false;
@@ -46,20 +48,22 @@ export class Labels {
     }
     const span = (k) => { const a = list.map((q) => q[k]); return Math.max(...a) - Math.min(...a); };
     if (!list.length) return;
+    if (W < 600 && list.length > 15) { // a phone has room for the ones that matter most
+      list.sort((a, b) => b.p.label - a.p.label || b.it.size - a.it.size).length = 15;
+    }
     const flat = span('x') * 1.1 >= span('y');
     const rowH = 21;
     if (flat) {
-      const topAt = (x0, x1, s) => { let m = s > 0 ? -1e9 : 1e9; for (const [x, y] of pts) if (x > x0 && x < x1) m = s > 0 ? Math.max(m, y) : Math.min(m, y); return m; };
       const used = [];
       const free = (x0, y0, x1, y1) => used.every((u) => x1 < u[0] - 8 || x0 > u[2] + 8 || y1 < u[1] || y0 > u[3]);
       list.sort((a, b) => b.p.label - a.p.label || a.x - b.x);
       for (const q of list) {
         let best = null;
         const w = q.it.w;
-        for (const s of [-1, 1]) for (let row = 0; row < 7; row++) for (const dx of [0, -0.32, 0.32]) {
+        for (const s of [-1, 1]) for (let row = 0; row < 5; row++) for (const dx of [0, -0.32, 0.32]) {
           const cx = Math.max(l + w / 2, Math.min(W - r - w / 2, q.x + dx * w)), x0 = cx - w / 2, x1 = cx + w / 2;
-          const edge = topAt(x0 - 6, x1 + 6, s);
-          if (Math.abs(edge) > 1e8) continue;
+          const edge = extent(1, x0 - 6, x1 + 6)[s < 0 ? 0 : 1];
+          if (!Number.isFinite(edge)) continue;
           const y = s < 0 ? edge - 22 - row * rowH - 18 : edge + 22 + row * rowH;
           if (y < t * 0.45 || y + 18 > H - b + 6 || !free(x0, y, x1, y + 18)) continue;
           const cost = Math.abs(y + 9 - q.y) + Math.abs(dx) * 14 + (q.it.s === s ? -26 : 0);
@@ -71,11 +75,10 @@ export class Labels {
       }
     } else {
       // tall stack: rails left and right
-      const x0 = Math.min(...pts.map((q) => q[0])), x1 = Math.max(...pts.map((q) => q[0]));
       list.sort((a, b) => a.y - b.y);
       const rail = [[], []];
       list.forEach((q, i) => {
-        const fitsL = x0 - 14 - q.it.w > l * 0.5, fitsR = x1 + 14 + q.it.w < W - r * 0.5;
+        const [x0, x1] = extent(0, q.y - 11, q.y + 11), fitsL = x0 - 14 - q.it.w > l * 0.5, fitsR = x1 + 14 + q.it.w < W - r * 0.5;
         const s = fitsR && (!fitsL || (q.it.s ? q.it.s > 0 : i % 2 === 0)) ? 1 : fitsL ? -1 : 0;
         if (s) { q.it.s = s; rail[s > 0 ? 1 : 0].push(q); }
       });
@@ -84,7 +87,7 @@ export class Labels {
         const room = H - b - t * 0.5, keep = side.slice().sort((a, b) => b.p.label - a.p.label).slice(0, Math.floor(room / rowH));
         for (const q of side.filter((q) => keep.includes(q))) { q.ty = Math.max(y, q.y - 9); y = q.ty + rowH; }
         const over = y - (H - b); if (over > 0) { let lim = H - b; for (const q of side.filter((q) => keep.includes(q)).reverse()) { q.ty = Math.min(q.ty, lim - rowH); lim = q.ty; } }
-        for (const q of side) if (keep.includes(q)) Object.assign(q.it, { on: true, ty: q.ty, tx: i ? x1 + 14 : x0 - 14 - q.it.w, side: i ? 1 : -1 });
+        for (const q of side) if (keep.includes(q)) { const [x0, x1] = extent(0, q.ty - 3, q.ty + 21); if (Number.isFinite(x0)) Object.assign(q.it, { on: true, ty: q.ty, tx: i ? Math.min(x1 + 14, W - r * 0.5 - q.it.w) : Math.max(x0 - 14 - q.it.w, l * 0.5), side: i ? 1 : -1 }); }
       }
     }
   }

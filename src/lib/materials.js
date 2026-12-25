@@ -179,15 +179,15 @@ function recipe(props, finish = 'none', fin = [0, 0, 0, 0]) {
 
 export const MAT = {
   // watch
-  rhodium: (w = 3, a = 0.5) => recipe({ color: '#d9d6cf', roughness: 0.3, anisotropy: 0.65 }, 'stripes', [w, a, 0.2, 0]),
-  plateMetal: (s = 1.5) => recipe({ color: '#cfcac0', roughness: 0.33, anisotropy: 0.6 }, 'perlage', [s, 0, 0.13, 0]),
+  rhodium: (w = 3, a = 0.5) => recipe({ color: '#d9d6cf', roughness: 0.3, anisotropy: 0.65 }, 'stripes', [w, a, 0.12, 0]),
+  plateMetal: (s = 1.5) => recipe({ color: '#cfcac0', roughness: 0.33, anisotropy: 0.6 }, 'perlage', [s, 0, 0.045, 0]),
   gilt: () => recipe({ color: '#e0ae5c', roughness: 0.25, anisotropy: 0.6 }, 'turned'),
   brass: () => recipe({ color: '#d8a548', roughness: 0.3, anisotropy: 0.55 }, 'turned'),
   brassBrushed: (axis = [0, 0, 1]) => recipe({ color: '#d2a04a', roughness: 0.34, anisotropy: 0.6 }, 'brushed', [...axis, 0]),
   steel: () => recipe({ color: '#c9ccd1', roughness: 0.22, anisotropy: 0.5 }, 'turned'),
   polished: () => recipe({ color: '#d8dade', roughness: 0.09 }),
   brushedSteel: (axis = [0, 0, 1]) => recipe({ color: '#b9bdc4', roughness: 0.36, anisotropy: 0.75 }, 'brushed', [...axis, 0]),
-  blued: () => recipe({ color: '#12308a', roughness: 0.22, anisotropy: 0.3 }, 'turned'),
+  blued: () => recipe({ color: '#1b3f9e', roughness: 0.24, anisotropy: 0.3 }, 'turned'),
   sunray: (color = '#e9e4d8') => recipe({ color, roughness: 0.42, metalness: 0.55, anisotropy: 0.55 }, 'sunray'),
   ruby: () => recipe({ color: '#c4082f', metalness: 0, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, emissive: '#5a0010', emissiveIntensity: 0.7, ior: 1.77 }),
   crystal: () => recipe({ color: '#ffffff', metalness: 0, roughness: 0.02, transparent: true, opacity: 0.04, ior: 1.77, depthWrite: false, specularIntensity: 1 }),
