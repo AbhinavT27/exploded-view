@@ -132,7 +132,7 @@ function shapeField(s) {
     case 'cylinder': {
       const q = Math.min(r, b * 0.49, Math.max(a, c) * 0.24);
       const f = polygon([[0, -b / 2 + q], [Math.max(0, a / 2 - q), -b / 2 + q], [Math.max(0, c / 2 - q), b / 2 - q], [0, b / 2 - q]], true);
-      return (x, y, z) => f(hyp(x, z), y) - q;
+      return (x, y, z) => f(hyp(x, z) + 1e-7, y) - q;
     }
     case 'ellipsoid': {
       const A = a / 2, B = b / 2, C = c / 2, m = Math.min(A, B, C);
@@ -144,9 +144,9 @@ function shapeField(s) {
     case 'lathe': {
       const P = latheOutline(s);
       const f = polygon(P, true), n = Math.round(a), w = (2 * Math.PI) / n;
-      if (n < 3) return (x, y, z) => f(hyp(x, z), y);
+      if (n < 3) return (x, y, z) => f(hyp(x, z) + 1e-7, y);
       // Flat-sided: measure out to the nearest face, whose middle is at angle 0.
-      return (x, y, z) => { const t = Math.atan2(z, x), k = Math.round(t / w) * w; return 0.97 * f(x * Math.cos(k) + z * Math.sin(k), y); };
+      return (x, y, z) => { const t = Math.atan2(z, x), k = Math.round(t / w) * w; return 0.97 * f(x * Math.cos(k) + z * Math.sin(k) + 1e-7, y); };
     }
     case 'extrude': {
       const f = polygon(smoothOutline(s.points)), q = Math.min(r, c * 0.49);
