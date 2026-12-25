@@ -11,11 +11,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone = () => innerWidth <= 860;
 const wait = (ms) => new Promise((r) => setTimeout(r, still ? 0 : ms));
 
-let viewer;
-try { viewer = new Viewer($('view'), { still }); } catch (e) {
-  console.error(e); $('tip').textContent = 'This browser cannot draw in 3D here. The page needs WebGL 2, which most phones and computers have switched on.'; $('tip').hidden = false;
-  throw e;
-}
+const viewer = new Viewer($('view'), { still });
 const labels = new Labels($('labels'), $('lines'), viewer, (p) => read(p));
 const tick = new Tick();
 let now = null; // { id, name, obj, spec, photo }
