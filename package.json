@@ -1,0 +1,21 @@
+{
+  "name": "exploded-view",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Take a photo of anything and see it come apart in 3D, part by part.",
+  "license": "MIT",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/",
+    "render": "node tools/render.mjs"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "esbuild": "^0.28.2",
+    "gl": "10.0.0-rc.3",
+    "sharp": "0.35.6",
+    "three": "0.188.0",
+    "three-mesh-bvh": "^0.10.1"
+  }
+}

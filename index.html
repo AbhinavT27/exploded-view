@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Exploded View</title>
+<meta name="description" content="Take a photo of anything and see it come apart in 3D, part by part, with every piece named and explained.">
+<meta name="theme-color" content="#1d4a40">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-+a+3jIoJdQXTQ3QpaTzGD0FhTsSsb7xKZ4rpkbkMXic='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.anthropic.com; worker-src 'self'; media-src blob: mediastream:; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="Exploded View">
+<meta property="og:description" content="Take a photo of anything and see it come apart in 3D.">
+<meta property="og:image" content="https://abhinavt27.github.io/exploded-view/docs/social.jpg">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script>
+<script type="module" src="src/main.js"></script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" tabindex="0" aria-label="3D view. Drag to turn, scroll or pinch to zoom, click a part to read about it."></canvas>
+  <canvas id="lines" aria-hidden="true"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <img id="photo" alt="" hidden>
+  <div id="flash" hidden></div>
+</div>
+
+<header>
+  <a class="mark" href="./">Exploded View</a>
+  <nav>
+    <button type="button" id="about-open">How it works</button>
+    <a href="https://github.com/AbhinavT27/exploded-view" rel="noopener">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section id="home">
+    <h1>Take a photo of anything. See it come apart.</h1>
+    <p class="lede">Opus 5.6 works out what is inside, builds every part in 3D and pulls it apart in front of you.</p>
+    <div class="cta">
+      <button type="button" id="shoot" class="go">Take a photo</button>
+      <button type="button" id="choose" class="plain">Choose a picture</button>
+    </div>
+    <h2 id="pick-title">Or take one of these apart</h2>
+    <div id="picker" role="list" aria-labelledby="pick-title"></div>
+  </section>
+
+  <section id="work" hidden aria-live="polite">
+    <h1 id="work-title">Looking at your photo</h1>
+    <p id="work-line" class="lede"></p>
+    <ol id="work-parts"></ol>
+    <button type="button" id="work-stop" class="plain">Stop</button>
+  </section>
+
+  <section id="card" hidden aria-live="polite">
+    <p id="card-tag"></p>
+    <h1 id="card-name" tabindex="-1"></h1>
+    <p id="card-does"></p>
+    <p id="card-without"></p>
+    <dl id="card-facts"></dl>
+    <div class="steps">
+      <button type="button" id="card-prev" aria-label="Previous part"><svg viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6"/></svg></button>
+      <span id="card-count"></span>
+      <button type="button" id="card-next" aria-label="Next part"><svg viewBox="0 0 20 20"><path d="m7.5 4 6 6-6 6"/></svg></button>
+      <button type="button" id="card-close" class="plain">Show everything</button>
+    </div>
+  </section>
+</main>
+
+<footer id="bar">
+  <div class="what">
+    <h2 id="name"></h2>
+    <p id="sum"></p>
+  </div>
+  <div class="slide">
+    <label for="explode">Pull apart</label>
+    <input id="explode" type="range" min="0" max="1000" value="0" step="1">
+  </div>
+  <div id="actions"></div>
+</footer>
+
+<div id="tip" role="status" hidden></div>
+<input id="file" type="file" accept="image/*,.json" hidden>
+<input id="snap" type="file" accept="image/*" capture="environment" hidden>
+
+<dialog id="ask" aria-labelledby="ask-title">
+  <form method="dialog">
+    <img id="ask-photo" alt="Your photo">
+    <div>
+      <h2 id="ask-title">Take this apart?</h2>
+      <p>Your photo goes straight from this browser to Anthropic, where Opus 5.6 looks at it. It uses your own API key and your own credit. Nothing passes through this site.</p>
+      <label for="key">Your Anthropic API key</label>
+      <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+      <label class="tick"><input id="keep" type="checkbox"> Remember it in this browser</label>
+      <p id="ask-note" class="small">No key yet? <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Make one in the Claude Console</a>. Opus 5.6 needs 30-day data retention, so the photo is kept by Anthropic for up to that long.</p>
+      <p id="ask-error" class="error" role="alert" hidden></p>
+      <div class="cta">
+        <button type="button" id="ask-go" class="go">Take it apart</button>
+        <button type="button" id="ask-cancel" class="plain">Cancel</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="camera" aria-label="Camera">
+  <video id="video" playsinline muted autoplay></video>
+  <div class="cta">
+    <button type="button" id="camera-snap" class="go">Take the photo</button>
+    <button type="button" id="camera-close" class="plain">Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="about" aria-labelledby="about-title">
+  <div class="text">
+    <h2 id="about-title">How it works</h2>
+    <p>You give it a photo. Opus 5.6 names the object, works out how things like it are built, and writes a list of parts in plain numbers: shapes, sizes, positions, materials, and what each part does. It never sends code.</p>
+    <p>This page turns the numbers into solids. It checks that every part touches something, that nothing runs through anything else, and that the pieces can slide out without hitting each other. It fixes what it can. Then it shows Opus 5.6 a picture of the result next to your photo, and Opus 5.6 corrects what looks wrong.</p>
+    <h3>What to believe</h3>
+    <p>The outside comes from your photo. The inside is an informed guess, based on how things like it are normally made. Every part says which it is and how sure Opus 5.6 was. Do not use it to repair anything that could hurt you.</p>
+    <h3>The examples</h3>
+    <p>The watch was modelled by hand in code, and it really runs: the escapement is worked out from where its teeth touch, so the tick you see is the real one. The other four came from the photos shown next to them. Opus 5.6 wrote their parts lists while this project was being built, following the same instructions your photo gets, and the same code on this page turns them into 3D.</p>
+    <h3>Your photo and your key</h3>
+    <p>There is no server behind this page. The photo and the key go from your browser to Anthropic and nowhere else. The key stays in this browser, and only if you tick the box. A link you share holds the parts list, never the photo or the key.</p>
+    <p id="credits" class="small"></p>
+    <button type="button" class="go" data-close>Close</button>
+  </div>
+</dialog>
+<noscript>This page draws in 3D and needs JavaScript.</noscript>
+</body>
+</html>
