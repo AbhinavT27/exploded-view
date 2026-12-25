@@ -115,7 +115,7 @@ body.drop #stage::after { content: 'Drop it here'; position: absolute; inset: 18
 
 /* phone: picture on top, everything else in a sheet below it */
 @media (max-width: 860px) {
-  :root { --gap: 18px; --sheet: 322px; }
+  :root { --gap: 18px; --sheet: 340px; }
   header { padding-top: max(14px, env(safe-area-inset-top)); }
   main { top: auto; bottom: 0; width: 100%; height: var(--sheet); padding: 92px var(--gap) max(12px, env(safe-area-inset-bottom)); background: rgb(0 0 0 / .16); }
   body.reading main, body.working main { background: none; }
@@ -130,7 +130,7 @@ body.drop #stage::after { content: 'Drop it here'; position: absolute; inset: 18
   .pick img, .pick i { width: 92px; height: 64px; }
   #bar { inset: auto 0 calc(var(--sheet) - 92px); height: auto; padding: 10px var(--gap) 0; grid-template-columns: 1fr auto; gap: 0 12px; align-items: center; }
   .what h2 { font-size: 17px; } .what p { display: none; }
-  .slide { grid-column: 1 / -1; order: 3; height: 40px; }
+  .slide { grid-column: 1 / -1; order: 3; height: 40px; grid-template-columns: 1fr; }
   .slide label { display: none; }
   #actions { height: 38px; gap: 6px; }
   #actions button { height: 36px; padding: 0 11px; font-size: 14px; }
@@ -148,5 +148,4 @@ body.drop #stage::after { content: 'Drop it here'; position: absolute; inset: 18
 
 /* pictures instead of 3D */
 #flat { position: absolute; left: var(--side); right: 0; top: 60px; bottom: var(--bar); width: calc(100% - var(--side)); height: calc(100% - 60px - var(--bar)); object-fit: contain; mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-composite: intersect; }
-@media (max-width: 860px) { #flat { left: 0; width: 100%; top: 48px; bottom: calc(var(--sheet) + 8px); height: calc(100% - 56px - var(--sheet)); } }
-
+@media (max-width: 860px) { #flat { left: 0; width: 100%; top: calc((100% - var(--sheet) + 48px) / 2); bottom: auto; height: auto; aspect-ratio: 10 / 7; transform: translateY(-50%); } }

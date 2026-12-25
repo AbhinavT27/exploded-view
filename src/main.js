@@ -22,7 +22,7 @@ let ticket = 0; // goes up whenever something new is opened; stale work checks i
 // ---------------------------------------------------------------- layout
 function pads() {
   viewer.pad = phone()
-    ? { l: 18, r: 18, t: 64, b: 322 + 14 }
+    ? { l: 18, r: 18, t: 64, b: 340 + 14 }
     : { l: parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side'), 10) + 34, r: 40, t: 84, b: 124 };
   viewer.dirty = true;
 }
