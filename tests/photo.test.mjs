@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+import * as THREE from 'three';
+import { onPart } from '../src/lib/assembly.js';
 import { partsReader, revise } from '../src/photo/ask.js';
 import { repair, tidy } from '../src/photo/repair.js';
 import { meshPart, smoothOutline } from '../src/photo/solid.js';
@@ -128,4 +130,14 @@ test('a curved outline is drawn smooth, and a tiny rounding does not leave speck
   const { nor } = meshPart({ id: 'p', material: 'painted', solids: [{ ...s, op: 'add', shape: 'extrude', size: [0, 0, 20], points: ring, round: 1 }, { ...s, op: 'cut', shape: 'cylinder', turn: [90, 0, 0], size: [40, 60, 40], points: [] }] });
   let slanted = 0; for (let i = 2; i < nor.length; i += 3) { const z = Math.abs(nor[i]); if (z > 0.2 && z < 0.98) slanted++; }
   assert.ok(slanted < nor.length / 3 / 200, `${slanted} of ${nor.length / 3}`);
+});
+
+test('a name points at the part, not at the air inside a ring or between screws', () => {
+  const mesh = (...s) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(meshPart(part('p', s)).pos, 3)); return new THREE.Mesh(g); };
+  const O = new THREE.Vector3(0.1, 0.07, 0.13);
+  assert.ok(onPart([mesh(solid('box', [0, 0, 0], [10, 10, 10]))], O).equals(O));
+  const ring = onPart([mesh(solid('lathe', [0, 0, 0], [0, 0, 0], { points: [[40, -5], [50, -5], [50, 5], [40, 5]] }))], O);
+  assert.ok(Math.abs(Math.hypot(ring.x, ring.z) - 40) < 1, `${ring.toArray()}`);
+  const pin = onPart([mesh(solid('cylinder', [-30, 0, 0], [4, 10, 4]), solid('cylinder', [30, 0, 0], [4, 10, 4]))], O);
+  assert.ok(Math.abs(Math.abs(pin.x) - 30) < 2.1 && Math.abs(pin.y) < 5);
 });

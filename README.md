@@ -96,7 +96,7 @@ The outside comes from the photo. The inside is an informed guess, based on how 
 
 ## What has been tested
 
-- `npm test` runs 42 checks: shapes and volumes, sealed surfaces, repairs, coming apart without collisions, the watch's gearing and escapement, the local server, how the key is kept, and the request to Claude with its error messages.
+- `npm test` runs 43 checks: shapes and volumes, sealed surfaces, repairs, coming apart without collisions, the watch's gearing and escapement, the local server, how the key is kept, and the request to Claude with its error messages.
 - The whole photo journey was run against a stand-in for the Claude API. It has **not** been run with a real key yet.
 - It was tested on Linux. It should work the same on a Mac or Windows, but nobody has checked yet.
 - The pictures above come from the project's own renderer.

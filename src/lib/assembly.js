@@ -58,12 +58,14 @@ export class Part {
     return this._box;
   }
 
-  /** Middle of the part where it is right now, motion included. */
+  /** Where the name of the part points, right now, motion included: its middle,
+   *  or the closest spot on the part if there is only air in the middle, as in
+   *  a ring or a set of screws. */
   middle(out = new THREE.Vector3()) {
     if (!this._mid) {
       const b = new THREE.Box3();
       for (const m of this.meshes) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(m.isInstancedMesh ? m.boundingBox ?? m.geometry.boundingBox : m.geometry.boundingBox); }
-      this._mid = b.getCenter(new THREE.Vector3());
+      this._mid = onPart(this.meshes, b.getCenter(new THREE.Vector3()));
     }
     this.inner.updateMatrix();
     return out.copy(this._mid).applyMatrix4(this.inner.matrix).add(this.outer.position);
@@ -121,4 +123,30 @@ export class Assembly {
   dispose() {
     for (const p of this.parts) for (const m of p.meshes) { m.geometry.dispose(); m.material.dispose(); }
   }
+}
+
+/** `c` itself if it lies inside one of the meshes, or else the closest spot on them. */
+export function onPart(meshes, c) {
+  let best = Infinity; const at = c.clone(), v = new THREE.Vector3(), M = new THREE.Matrix4();
+  for (const m of meshes) {
+    const a = m.geometry.attributes.position.array, ix = m.geometry.index?.array, n = ix ? ix.length : a.length / 3;
+    for (let k = 0; k < (m.isInstancedMesh ? m.count : 1); k++) {
+      let [x, y, z] = [c.x, c.y, c.z];
+      if (m.isInstancedMesh) { m.getMatrixAt(k, M); v.copy(c).applyMatrix4(M.clone().invert()); [x, y, z] = [v.x, v.y, v.z]; }
+      let inside = false, near = Infinity, px = 0, py = 0, pz = 0;
+      for (let i = 0; i < n; i += 3) {
+        const p = 3 * (ix ? ix[i] : i), q = 3 * (ix ? ix[i + 1] : i + 1), r = 3 * (ix ? ix[i + 2] : i + 2);
+        const mx = (a[p] + a[q] + a[r]) / 3, my = (a[p + 1] + a[q + 1] + a[r + 1]) / 3, mz = (a[p + 2] + a[q + 2] + a[r + 2]) / 3, d = (mx - x) ** 2 + (my - y) ** 2 + (mz - z) ** 2;
+        if (d < near) { near = d; px = mx; py = my; pz = mz; }
+        // does a line from c, straight along x, go through this triangle?
+        const ay = a[p + 1] - y, az = a[p + 2] - z, by = a[q + 1] - y, bz = a[q + 2] - z, cy = a[r + 1] - y, cz = a[r + 2] - z;
+        const u = by * cz - bz * cy, w = cy * az - cz * ay, t = ay * bz - az * by, sum = u + w + t;
+        if (sum !== 0 && (u >= 0 && w >= 0 && t >= 0 || u <= 0 && w <= 0 && t <= 0) && (u * a[p] + w * a[q] + t * a[r]) / sum > x) inside = !inside;
+      }
+      if (inside) return c;
+      v.set(px, py, pz); if (m.isInstancedMesh) v.applyMatrix4(M);
+      const d = v.distanceToSquared(c); if (d < best) { best = d; at.copy(v); }
+    }
+  }
+  return at;
 }
