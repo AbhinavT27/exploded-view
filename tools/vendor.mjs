@@ -1,4 +1,4 @@
-// Rebuilds vendor/: the two libraries the page uses, bundled and minified so
+// Rebuilds vendor/: three.js, bundled and minified with only what the page uses, so
 // that it needs no build step and no outside server.   node tools/vendor.mjs
 import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
@@ -12,7 +12,5 @@ const all = await import('three');
 const used = [...names].filter((n) => n in all).sort();
 const common = { bundle: true, format: 'esm', platform: 'browser', minify: true, legalComments: 'none', target: 'es2022' };
 await build({ ...common, stdin: { contents: `export { ${used.join(', ')} } from 'three';`, resolveDir: '.' }, outfile: 'vendor/three.min.js', banner: { js: '/*! three.js 0.188.0, MIT, https://threejs.org */' } });
-await build({ ...common, stdin: { contents: "export { default } from '@anthropic-ai/sdk';", resolveDir: '.' }, outfile: 'vendor/anthropic-sdk.min.js', banner: { js: '/*! @anthropic-ai/sdk 1.25.0, Apache-2.0, https://github.com/anthropics/anthropic-sdk-typescript */' } });
 copyFileSync('node_modules/three/LICENSE', 'vendor/three.LICENSE');
-copyFileSync('node_modules/@anthropic-ai/sdk/LICENSE', 'vendor/anthropic-sdk.LICENSE');
 console.log(used.length, 'names from three.js');

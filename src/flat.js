@@ -36,7 +36,7 @@ async function open(o) {
   img.src = frames[0].src; show(0); play();
 }
 
-const why = () => { const t = $('tip'); t.textContent = 'Your own photos need a browser that can draw in 3D (WebGL 2). This one cannot, so here are pictures of the examples.'; t.hidden = false; setTimeout(() => { t.hidden = true; }, 7000); };
+const why = () => { const t = $('tip'); t.textContent = 'This browser cannot draw in 3D (WebGL 2), so here are pictures of the examples.'; t.hidden = false; setTimeout(() => { t.hidden = true; }, 7000); };
 range.addEventListener('input', () => { cancelAnimationFrame(raf); show((range.value / 1000) * (frames.length - 1)); });
 $('shoot').onclick = why; $('choose').onclick = why;
 about(); why();

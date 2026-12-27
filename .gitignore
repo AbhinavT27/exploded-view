@@ -3,4 +3,5 @@ out/
 scratch/
 photos-raw/
 .env*
+!.env.example
 *.log

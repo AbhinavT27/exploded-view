@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { partsReader, revise } from '../src/photo/ask.js';
 import { repair, tidy } from '../src/photo/repair.js';
-import { meshPart } from '../src/photo/solid.js';
+import { meshPart, smoothOutline } from '../src/photo/solid.js';
 import { MATERIALS, REVIEW_SCHEMA, SCHEMA, SHAPES } from '../src/photo/spec.js';
 
 const still = { kind: 'none', axis: [0, 0, 0], through: [0, 0, 0], amount: 0, phase: 0 };
@@ -111,3 +111,21 @@ for (const f of readdirSync(new URL('../examples/', import.meta.url)).filter((x)
     assert.deepEqual(r.issues.filter((i) => /floated|overlap|fills/.test(i)), []);
   });
 }
+
+test('small parts of a large object stay close together when it comes apart', () => {
+  const disc = (id, r, z, stage) => ({ id, name: id, seen: true, sure: 90, does: '', without: '', material: 'painted', color: '#888888', copies: [], out: [0, 0, 1], stage, motion: { kind: 'none', axis: [0, 0, 0], through: [0, 0, 0], amount: 0, phase: 0 }, solids: [{ op: 'add', shape: 'cylinder', at: [0, 0, z], turn: [90, 0, 0], size: [r * 2, 4, r * 2], round: 0, hollow: 0, points: [], finish: '' }] });
+  const parts = [disc('back', 200, 0, 9), ...[0, 1, 2, 3, 4, 5].map((i) => disc(`gear${i}`, 8, 4 + i * 4, 8 - i)), disc('front', 200, 28, 1)];
+  parts[0].out = [0, 0, 0];
+  const r = repair({ object: 'x', parts }), at = (id) => r.parts.find((p) => p.id === id).moves[0].by[2];
+  for (let i = 1; i < 6; i++) { const air = at(`gear${i}`) - at(`gear${i - 1}`); assert.ok(air > 5 && air < 16, `${air}`); } // one gap for all made this 36
+  assert.ok(at('front') - at('gear5') > 5); assert.deepEqual(r.stuck, []);
+});
+
+test('a curved outline is drawn smooth, and a tiny rounding does not leave specks', () => {
+  const ring = [...Array(24).keys()].map((i) => [100 * Math.cos((i * Math.PI) / 12), 100 * Math.sin((i * Math.PI) / 12)]), P = smoothOutline(ring);
+  P.forEach((b, i) => { const a = P.at(i - 1), c = P[(i + 1) % P.length]; let t = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]); if (t < -3) t += 2 * Math.PI; assert.ok(t < 0.06, `a corner of ${t}`); });
+  const s = { at: [0, 0, 0], turn: [0, 0, 0], round: 0, hollow: 0, finish: '' };
+  const { nor } = meshPart({ id: 'p', material: 'painted', solids: [{ ...s, op: 'add', shape: 'extrude', size: [0, 0, 20], points: ring, round: 1 }, { ...s, op: 'cut', shape: 'cylinder', turn: [90, 0, 0], size: [40, 60, 40], points: [] }] });
+  let slanted = 0; for (let i = 2; i < nor.length; i += 3) { const z = Math.abs(nor[i]); if (z > 0.2 && z < 0.98) slanted++; }
+  assert.ok(slanted < nor.length / 3 / 200, `${slanted} of ${nor.length / 3}`);
+});

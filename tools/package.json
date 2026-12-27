@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Only for drawing the pictures in docs/ and rebuilding vendor/. Not needed to use Exploded View: cd tools && npm install",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "gl": "10.0.0-rc.3",
+    "sharp": "0.35.6"
+  }
+}

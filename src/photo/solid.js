@@ -81,7 +81,7 @@ export function smoothOutline(pts, closed = true) {
     const d = [b[0] - a[0], b[1] - a[1]], l = hyp(d[0], d[1]), e = [d[0] / l, d[1] / l];
     // A corner at one end: aim the curve so that it leaves the corner naturally.
     const A = ta ?? mirror(tb, e), B = tb ?? mirror(ta, e);
-    const bend = Math.acos(Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1]))), k = Math.min(7, Math.ceil(bend / 0.09));
+    const bend = Math.acos(Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1]))), k = Math.min(16, Math.ceil(bend / 0.04));
     for (let j = 1; j < k; j++) {
       const t = j / k, t2 = t * t, t3 = t2 * t;
       out.push([0, 1].map((q) => (2 * t3 - 3 * t2 + 1) * a[q] + (t3 - 2 * t2 + t) * l * A[q] + (3 * t2 - 2 * t3) * b[q] + (t3 - t2) * l * B[q]));
@@ -451,9 +451,13 @@ export function meshPart(part, pockets = [], { detail = 1, split = false } = {})
   let res = Math.min(span / (84 * detail), Math.max(thin / 1.8, span / (250 * detail)));
   const vol = (hi[0] - lo[0] + 4 * res) * (hi[1] - lo[1] + 4 * res) * (hi[2] - lo[2] + 4 * res);
   res = Math.max(res, Math.cbrt(vol / 1.1e7));
+  // An edge rounding finer than the grid would come out as a ragged line of
+  // specks, so it is drawn as a crisp edge instead.
+  const fine = part.solids.map((s) => (s.round > 0 && s.round < 1.6 * res && s.shape !== 'loft' ? { ...s, round: 0 } : s));
+  const drawn = fine.some((s, i) => s !== part.solids[i]) ? partField({ ...part, solids: fine }, pockets) : field;
   // An uneven offset keeps flat faces off the grid lines.
   const pad = [2.37, 2.41, 2.33].map((k) => k * res);
-  const pos = contour(field, {
+  const pos = contour(drawn, {
     min: lo.map((v, i) => v - pad[i]), max: hi.map((v, i) => v + pad[i]), res,
   });
   return paint(part, { pos, nor: creaseNormals(pos, 27 * D, 2e3 / Math.max(res, 1e-3)) });

@@ -6,13 +6,12 @@
 <title>Exploded View</title>
 <meta name="description" content="Take a photo of anything and see it come apart in 3D, part by part, with every piece named and explained.">
 <meta name="theme-color" content="#1d4a40">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-+a+3jIoJdQXTQ3QpaTzGD0FhTsSsb7xKZ4rpkbkMXic='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.anthropic.com; worker-src 'self'; media-src blob: mediastream:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-+a+3jIoJdQXTQ3QpaTzGD0FhTsSsb7xKZ4rpkbkMXic='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; media-src blob: mediastream:; base-uri 'none'; form-action 'none'">
 <meta property="og:title" content="Exploded View">
 <meta property="og:description" content="Take a photo of anything and see it come apart in 3D.">
-<meta property="og:image" content="https://abhinavt27.github.io/exploded-view/docs/social.jpg">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="vendor/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script>
 <script type="module" src="src/boot.js"></script>
 </head>
@@ -80,6 +79,7 @@
 </footer>
 
 <div id="tip" role="status" hidden></div>
+<p id="slow">Nothing showing? This page has to be opened through its own small server. Run <code>npm start</code> in the project folder.</p>
 <input id="file" type="file" accept="image/*,.json" hidden>
 <input id="snap" type="file" accept="image/*" capture="environment" hidden>
 
@@ -88,18 +88,49 @@
     <img id="ask-photo" alt="Your photo">
     <div>
       <h2 id="ask-title">Take this apart?</h2>
-      <p>Your photo goes straight from this browser to Anthropic, where Opus 5.6 looks at it. It uses your own API key and your own credit. Nothing passes through this site.</p>
-      <label for="key">Your Anthropic API key</label>
-      <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
-      <label class="tick"><input id="keep" type="checkbox"> Remember it in this browser</label>
-      <p id="ask-note" class="small">No key yet? <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Make one in the Claude Console</a>. Opus 5.6 needs 30-day data retention, so the photo is kept by Anthropic for up to that long.</p>
-      <p id="ask-error" class="error" role="alert" hidden></p>
+      <p>Opus 5.6 will look at your photo, and it is billed to your own Anthropic account.</p>
+      <p class="small">The photo goes from this computer to Anthropic and nowhere else. It can take a few minutes.</p>
       <div class="cta">
         <button type="button" id="ask-go" class="go">Take it apart</button>
         <button type="button" id="ask-cancel" class="plain">Cancel</button>
       </div>
     </div>
   </form>
+</dialog>
+
+<dialog id="needs" aria-labelledby="needs-title">
+  <div class="text">
+    <div data-for="copy">
+      <h2 id="needs-title">Run it on your computer for your own photos</h2>
+      <p>This is only a copy of the page, so it can show the examples. To use your own photos, download the project and run it. The setup steps are in the README.</p>
+      <pre>git clone https://github.com/AbhinavT27/exploded-view
+cd exploded-view
+npm install
+npm start</pre>
+      <p class="small">No git? Download the ZIP from <a href="https://github.com/AbhinavT27/exploded-view" rel="noopener">the project on GitHub</a>, unpack it, and run the last two lines in that folder.</p>
+    </div>
+    <div data-for="no-key">
+      <h2>Your own photos need an API key</h2>
+      <p>The key goes in a file on your computer, not in this page. The examples work without one.</p>
+      <ol>
+        <li>Get a key from the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Claude Console</a>.</li>
+        <li>In the project folder, copy <code>.env.example</code> to a new file called <code>.env</code>.</li>
+        <li>Open <code>.env</code>, put your key in place of <code>your-api-key-here</code>, and save.</li>
+      </ol>
+      <p class="small">Then press Try again. Never share or upload the .env file.</p>
+    </div>
+    <div data-for="no-install">
+      <h2>One setup step is missing</h2>
+      <p>Stop the program in your terminal with Ctrl+C, run these two lines in the project folder, and reload this page.</p>
+      <pre>npm install
+npm start</pre>
+    </div>
+    <div class="cta">
+      <button type="button" id="needs-again" class="go" data-for="no-key">Try again</button>
+      <button type="button" id="needs-file" class="plain">Open a saved parts list</button>
+      <button type="button" class="plain" data-close>Close</button>
+    </div>
+  </div>
 </dialog>
 
 <dialog id="camera" aria-label="Camera">
@@ -119,8 +150,8 @@
     <p>The outside comes from your photo. The inside is an informed guess, based on how things like it are normally made. Every part says which it is and how sure Opus 5.6 was. Do not use it to repair anything that could hurt you.</p>
     <h3>The examples</h3>
     <p>The watch was modelled by hand in code, and it really runs: the escapement is worked out from where its teeth touch, so the tick you see is the real one. The other four came from the photos shown next to them. Claude wrote their parts lists while this project was being built, following the same instructions your photo gets, and the same code on this page turns them into 3D.</p>
-    <h3>Your photo and your key</h3>
-    <p>There is no server behind this page. The photo and the key go from your browser to Anthropic and nowhere else. The key stays in this browser, and only if you tick the box. A link you share holds the parts list, never the photo or the key.</p>
+    <h3>Your photo</h3>
+    <p>This project runs on your own computer. When you take something apart, a small program there sends the photo to Anthropic with your own API key, from a file only you have. The key never reaches this page, and this page can only talk to your own computer. A parts list you save never holds the photo.</p>
     <p id="credits" class="small"></p>
     <button type="button" class="go" data-close>Close</button>
   </div>

@@ -255,7 +255,11 @@ const count = (plan, id) => plan.stuck.filter((s) => s[0] === id || s[1] === id)
  * ones. The result is tried out at several moments on the way.
  */
 export function layout(parts, M, size, tol) {
-  const space = size * 0.09;
+  // Air between two layers, by the smaller of the two: tiny gears stay close
+  // together, and big covers still open wide. One gap for all would lose the
+  // small parts of a large object in empty space.
+  const wide = (p) => { const b = M.get(p.id).box, u = p.out, d = [0, 1, 2].map((k) => (b[1][k] - b[0][k]) * Math.sqrt(Math.max(0, 1 - u[k] * u[k]))); return Math.max(...d); };
+  const gap = (p, q) => Math.min(size * 0.09, size * 0.014 + 0.35 * Math.min(wide(p), wide(q)));
   const off = new Map(), done = [];
   const reach = (box, u) => { // extent of a box along u
     let lo = 1e9, hi = -1e9;
@@ -271,13 +275,14 @@ export function layout(parts, M, size, tol) {
     const [lo] = reach(m.box, u);
     let d = 0;
     for (const q of done) {
+      const space = gap(p, q);
       const o = off.get(q.id), b = M.get(q.id).box, moved = [add(b[0], o), add(b[1], o)];
       const [, hi] = reach(moved, u);
       const along = dot(o, u);
       if (beside(m.box, moved, u, p.stage === q.stage ? 0 : space * 0.7)) { if (dot(q.out, u) > 0.7) d = Math.max(d, along + space * 0.25); continue; }
       d = Math.max(d, hi - lo + space);
     }
-    off.set(p.id, mul(u, Math.max(d, space * 0.8)));
+    off.set(p.id, mul(u, Math.max(d, gap(p, p) * 0.8)));
     done.push(p);
   }
   const stages = [...new Set(order.map((p) => p.stage))].sort((a, b) => a - b);

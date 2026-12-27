@@ -2,8 +2,8 @@ import { Viewer } from './viewer/viewer.js';
 import { Labels } from './ui/labels.js';
 import { OBJECTS, WATCH_STEPS } from './objects/index.js';
 import { buildFromSpec, backdrop, draft } from './photo/build.js';
-import { Conversation, Friendly, prepare, revise } from './photo/ask.js';
-import { pack, unpack, remember, remembered, keys } from './ui/store.js';
+import { Conversation, Friendly, helper, prepare, revise } from './photo/ask.js';
+import { remember, remembered } from './ui/store.js';
 import { chip } from './ui/chip.js';
 import { about } from './ui/about.js';
 import { Tick } from './ui/sound.js';
@@ -199,14 +199,18 @@ function actions() {
       if (viewer.running) { closeCard(true); if (viewer.eTo > 0.02) viewer.explode(0, 1.4); } else a.state.cycle = 0;
     }, { on: viewer.running });
     if (now.photo) add('Compare with photo', compare, { wide: true });
-    if (now.mine) add('Copy link', share);
+    if (now.mine) add('Save as a file', save);
   }
   $('actions').replaceChildren(...list);
 }
 
-async function share() {
-  const url = `${location.origin}${location.pathname}#x=${await pack(now.spec)}`;
-  try { await navigator.clipboard.writeText(url); tip('Link copied. It holds the parts list, not your photo.'); } catch { prompt('Copy this link', url); }
+/** The parts list as a file. Choose a picture opens it again, here or on another computer. */
+function save() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(now.spec)], { type: 'application/json' }));
+  a.download = `${now.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'object'}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  tip('Saved. The file holds the parts list, not your photo. Choose a picture opens it again.');
 }
 
 let tipTimer;
@@ -282,25 +286,47 @@ viewer.onFrame = (dt) => {
 };
 
 // ---------------------------------------------------------------- taking a photo
-let shot = null, stop = null;
+let shot = null, stop = null, able = helper();
 
+/** True when the local server can read a photo. If not, says what to do. */
+async function can() {
+  if (await able === 'ready') return true;
+  able = helper(); // it may have been fixed since
+  const state = await able;
+  if (state === 'ready') return true;
+  needs(state); return false;
+}
+function needs(state) {
+  for (const d of $('needs').querySelectorAll('[data-for]')) d.hidden = !d.dataset.for.split(' ').includes(state);
+  if (!$('needs').open) $('needs').showModal();
+}
+
+const readable = (spec) => { if (!Array.isArray(spec?.parts) || !spec.parts.length) throw new Friendly('That file is not a parts list from this page.'); return spec; };
 async function take(file) {
   if (!file) return;
   try {
-    if (/json$/i.test(file.name ?? '') || file.type === 'application/json') { const spec = JSON.parse(await file.text()); const my = ++ticket; closeCard(true); await reveal({ id: 'shared', name: clean(spec.object), spec, mine: true }, my); return; }
+    if (/json$/i.test(file.name ?? '') || file.type === 'application/json') {
+      let spec; try { spec = JSON.parse(await file.text()); } catch { spec = null; }
+      readable(spec);
+      const my = ++ticket; closeCard(true);
+      await reveal({ id: 'opened', name: clean(spec.object), spec, mine: true }, my); return;
+    }
+    if (!await can()) return;
     shot = await prepare(file);
-  } catch (e) { tip(e instanceof Friendly ? e.message : 'That file could not be opened.'); return; }
-  $('ask-photo').src = shot.url; $('ask-error').hidden = true;
-  const k = keys.get(); $('key').value = k.key ?? ''; $('keep').checked = k.kept;
-  $('ask').showModal();
-  if (!k.key) $('key').focus(); else $('ask-go').focus();
+  } catch (e) { tip(e instanceof Friendly ? e.message : 'That file could not be opened.'); if (!now?.obj?.root.visible) open('watch', { quick: true }); return; }
+  $('ask-photo').src = shot.url;
+  $('ask').showModal(); $('ask-go').focus();
 }
 const clean = (s) => String(s || 'Your object').slice(0, 60);
 
-$('choose').onclick = () => $('file').click();
+const pick = () => $('file').click();
+$('choose').onclick = async () => { if (await can()) pick(); };
+$('needs-file').onclick = () => { $('needs').close(); pick(); };
+$('needs-again').onclick = async () => { able = helper(); if (await able === 'ready') { $('needs').close(); tip('Ready. Take a photo or choose a picture.'); } else needs(await able); };
 $('file').onchange = (ev) => { take(ev.target.files[0]); ev.target.value = ''; };
 $('snap').onchange = (ev) => { take(ev.target.files[0]); ev.target.value = ''; };
 $('shoot').onclick = async () => {
+  if (!await can()) return;
   // phones have a better camera screen than a web page can offer
   if (matchMedia('(pointer: coarse)').matches) { $('snap').click(); return; }
   try {
@@ -324,17 +350,11 @@ addEventListener('drop', (ev) => { ev.preventDefault(); over = 0; document.body.
 
 $('ask-cancel').onclick = () => $('ask').close();
 $('ask').querySelector('form').addEventListener('submit', (ev) => { ev.preventDefault(); $('ask-go').click(); });
-$('ask-go').onclick = () => {
-  const key = $('key').value.trim();
-  if (!/^sk-ant-[\w-]{20,}$/.test(key)) { $('ask-error').textContent = key ? 'That does not look like an Anthropic key. They start with sk-ant-.' : 'Paste your key first.'; $('ask-error').hidden = false; $('key').focus(); return; }
-  keys.set(key, $('keep').checked);
-  $('ask').close();
-  dissect(key, shot);
-};
+$('ask-go').onclick = () => { $('ask').close(); dissect(shot); };
 $('work-stop').onclick = () => stop?.abort();
 
 /** The whole journey of one photo. */
-async function dissect(key, image) {
+async function dissect(image) {
   const my = ++ticket;
   stop = new AbortController();
   const { signal } = stop;
@@ -344,7 +364,7 @@ async function dissect(key, image) {
   if (viewer.obj) viewer.obj.root.visible = false;
   now = null; viewer.dirty = true;
   const img = await showPhoto(image.url);
-  const talk = new Conversation(key, image);
+  const talk = new Conversation(image);
   const live = (title) => { if (my === ticket) $('work-line').textContent = title; };
   let count = 0;
   const sketch = draft((obj, first) => { // parts appear in 3D while Opus is still writing
@@ -354,7 +374,7 @@ async function dissect(key, image) {
   });
   try {
     const spec = await talk.look({
-      signal, onTitle: live,
+      signal, onStep: live,
       onPart: (raw) => {
         if (my !== ticket) return;
         const li = document.createElement('li'); li.textContent = String(raw.name ?? '').slice(0, 60); if (!raw.seen) li.dataset.guess = '';
@@ -377,7 +397,7 @@ async function dissect(key, image) {
     try {
       viewer.show(obj)?.dispose(); await frames(4);
       const seen = await picture(obj);
-      const review = await talk.check(seen, obj.issues, { signal, onTitle: live });
+      const review = await talk.check(seen, spec, obj.issues, { signal, onStep: live });
       if (my !== ticket) return;
       const r = revise(spec, review);
       if (r.changed || review.camera) {
@@ -397,7 +417,7 @@ async function dissect(key, image) {
     const kind = e.kind ?? 'other', said = e instanceof Friendly ? e.message : e.message === 'empty' ? 'There was not enough to build from. Try a clearer photo.' : 'Something went wrong while building it. Try again.';
     if (!(e instanceof Friendly)) console.error(e);
     hidePhoto(); section('home');
-    if (kind === 'key') { $('ask-error').textContent = said; $('ask-error').hidden = false; $('ask').showModal(); $('key').select(); } else if (kind !== 'stopped') tip(said);
+    if (['no-key', 'no-install'].includes(kind)) { able = helper(); needs(kind); } else if (kind !== 'stopped') tip(said);
     open('watch', { quick: true });
   } finally { if (stop?.signal === signal) stop = null; }
 }
@@ -423,8 +443,5 @@ function thumb(url) {
 about(); picker();
 (async () => {
   const h = location.hash.slice(1);
-  if (h.startsWith('x=')) {
-    try { const spec = await unpack(h.slice(2)); const my = ++ticket; await reveal({ id: 'shared', name: clean(spec.object), spec, mine: true }, my); return; } catch { tip('That link is damaged or incomplete.'); }
-  }
   await open(OBJECTS.some((o) => o.id === h) ? h : 'watch');
 })().catch((e) => { console.error(e); tip('This browser could not start the 3D view. It needs WebGL 2.'); });
